@@ -1,0 +1,44 @@
+name: CI — Lost & Found Detective
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Typecheck & Lint (TypeScript + ESLint Security Rules)
+        run: npm run lint
+
+      - name: Run Unit & Integration Tests with Coverage
+        run: npm test
+
+      - name: Build Frontend Production Bundle
+        run: npm run build
+
+      - name: Dependency Security Audit
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --audit-level=high
+          else
+            echo "Skipping npm audit (no package-lock.json present)"
+          fi

@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile with role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["student", "staff", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt"]
+    },
+    "LostReport": {
+      "title": "LostReport",
+      "description": "A user submission describing a lost belonging.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "category": { "type": "string", "enum": ["id_card", "phone", "laptop", "wallet", "book", "keys", "bag", "accessory", "other"] },
+        "lostAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["open", "matched", "verifying", "returned", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "description", "category", "lostAt", "status", "createdAt"]
+    },
+    "FoundItem": {
+      "title": "FoundItem",
+      "description": "Public summary of a found item (hidden attributes isolated server-side).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "finderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "category": { "type": "string", "enum": ["id_card", "phone", "laptop", "wallet", "book", "keys", "bag", "accessory", "other"] },
+        "foundAt": { "type": "string", "format": "date-time" },
+        "currentHolding": { "type": "string", "enum": ["with_finder", "security_desk", "other"] },
+        "status": { "type": "string", "enum": ["open", "matched", "verifying", "returned", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "finderUid", "title", "description", "category", "foundAt", "currentHolding", "status", "createdAt"]
+    },
+    "FoundItemSecret": {
+      "title": "FoundItemSecret",
+      "description": "Server/admin-only hidden verification attributes for a found item.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hiddenAttributes": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["itemId", "hiddenAttributes"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Candidate match between a lost report and a found item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lostId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "foundId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimantUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "finderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "score": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["suggested", "verifying", "verified", "rejected", "handed_over"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "lostId", "foundId", "claimantUid", "finderUid", "score", "reason", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification addressed to a specific user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["match_found", "verification_required", "verification_passed", "verification_failed", "handover_ready", "case_closed"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "toUid", "type", "message", "read", "relatedId", "createdAt"]
+    },
+    "AgentLogEntry": {
+      "title": "AgentLogEntry",
+      "description": "Audit log step emitted by the multi-agent Orchestrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "agent": { "type": "string", "enum": ["Orchestrator", "Intake", "Matching", "Verification", "Notification", "Handover"] },
+        "action": { "type": "string", "maxLength": 100 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["success", "failure", "skipped"] },
+        "durationMs": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "agent", "action", "summary", "status", "durationMs", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles isolated by UID."
+    },
+    "/lostReports/{reportId}": {
+      "schema": { "$ref": "#/entities/LostReport" },
+      "description": "Lost item reports owned by the claimant."
+    },
+    "/foundItems/{itemId}": {
+      "schema": { "$ref": "#/entities/FoundItem" },
+      "description": "Public found item listings without hidden verification attributes."
+    },
+    "/foundItems/{itemId}/private/{secretId}": {
+      "schema": { "$ref": "#/entities/FoundItemSecret" },
+      "description": "Restricted hidden attributes accessible only to admins."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Candidate matches between lost and found items."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user in-app notifications."
+    },
+    "/agentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AgentLogEntry" },
+      "description": "Multi-agent orchestrator activity log entries."
+    }
+  }
+}

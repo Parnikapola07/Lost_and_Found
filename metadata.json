@@ -1,0 +1,6 @@
+{
+  "name": "Lost & Found Detective",
+  "description": "AI-powered multi-agent Lost & Found platform connecting lost-item reports with found-item submissions using Gemini vision, embeddings, ownership verification, and Google Maps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
