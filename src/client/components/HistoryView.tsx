@@ -114,7 +114,7 @@ export function HistoryView({
       <div
         role="group"
         aria-label="Filter completed history"
-        className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+        className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
       >
         {(
           [
@@ -172,25 +172,25 @@ export function HistoryView({
                           className="w-14 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                         />
                       )}
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                           <span className="font-semibold text-slate-700 dark:text-slate-300">
                             {row.kind}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span>{row.locationLabel}</span>
+                          <span className="break-words">{row.locationLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono">{new Date(row.time).toLocaleString()}</span>
                         </div>
-                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 break-words">
                           {row.title}
                         </h3>
-                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                        <p className="text-xs text-slate-600 dark:text-slate-400 break-words">
                           {row.publicSummary}
                         </p>
                       </div>
                     </div>
-                    <div className="shrink-0">
+                    <div className="shrink-0 self-start sm:self-center">
                       <StatusBadge status={row.status} />
                     </div>
                   </li>
@@ -211,24 +211,24 @@ export function HistoryView({
                     key={m.id}
                     className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-mono">
                         <span>Score: {m.score}/100</span>
                         <span aria-hidden="true">·</span>
                         <span>Attempts: {m.attempts}/3</span>
                         <span aria-hidden="true">·</span>
-                        <span>{m.id}</span>
+                        <span className="break-all">{m.id}</span>
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
                         {m.lostReport?.title ?? m.lostId} ↔ {m.foundItem?.title ?? m.foundId}
                       </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 break-words">
                         {m.status === 'rejected'
                           ? 'Verification locked after 3 failed attempts. Found item released back to the open pool for other matching claims.'
                           : 'Handover confirmed with one-time pickup code and case closed.'}
                       </p>
                     </div>
-                    <div className="shrink-0">
+                    <div className="shrink-0 self-start sm:self-center">
                       <StatusBadge status={m.status} />
                     </div>
                   </li>

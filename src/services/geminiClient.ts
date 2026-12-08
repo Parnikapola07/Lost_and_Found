@@ -26,6 +26,12 @@ import {
   type CrossCheckLostContext,
 } from '../utils/semanticMatch.js';
 
+export interface GeminiQuotaStatus {
+  quotaExceeded: boolean;
+  cooldownUntil: string | null;
+  message: string | null;
+}
+
 export interface MultimodalComparisonResult {
   visualSimilarity: number;
   detailMatchScore: number;
@@ -35,6 +41,8 @@ export interface MultimodalComparisonResult {
 }
 
 export interface GeminiClientInterface {
+  getQuotaStatus?(): GeminiQuotaStatus;
+
   extractItemAttributes(input: {
     title: string;
     description: string;
@@ -327,15 +335,43 @@ export function deterministicGradeAnswers(
   });
 }
 
-function isRetryableError(err: unknown): boolean {
+const DEFAULT_QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+
+export function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    const text = String(err ?? '');
+    return /429|RESOURCE_EXHAUSTED|QuotaFailure|quota exceeded|GenerateRequestsPerDay/i.test(text);
+  }
+  const obj = err as {
+    status?: number | string;
+    code?: number;
+    error?: { code?: number; status?: string };
+  };
+  if (
+    obj.status === 429 ||
+    obj.code === 429 ||
+    obj.status === 'RESOURCE_EXHAUSTED' ||
+    obj.error?.code === 429 ||
+    obj.error?.status === 'RESOURCE_EXHAUSTED'
+  ) {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message : JSON.stringify(err);
+  return /429|RESOURCE_EXHAUSTED|QuotaFailure|quota exceeded|GenerateRequestsPerDay|rateLimitExceeded/i.test(
+    msg,
+  );
+}
+
+export function isRetryableError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
+  if (isQuotaExceededError(err)) return false;
   const status = (err as { status?: number; code?: number }).status ?? (err as { code?: number }).code;
   if (status === 400 || status === 401 || status === 403 || status === 404) {
     return false;
   }
   const msg = err instanceof Error ? err.message : String(err);
   if (
-    /\b(400|401|403|404|INVALID_ARGUMENT|PERMISSION_DENIED|UNAUTHENTICATED)\b/i.test(msg)
+    /\b(400|401|403|404|INVALID_ARGUMENT|PERMISSION_DENIED|UNAUTHENTICATED|NOT_FOUND)\b/i.test(msg)
   ) {
     return false;
   }
@@ -363,27 +399,77 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries: number, baseDelayM
 export class GeminiClient implements GeminiClientInterface {
   private readonly ai: GoogleGenAI | null;
   private readonly isDemoModeFn: () => boolean;
+  private readonly quotaCooldownMs: number;
+  private quotaCooldownUntil = 0;
+  private quotaMessage: string | null = null;
+  private quotaNoticeLogged = false;
 
-  constructor(options?: { apiKey?: string; isDemoMode?: () => boolean }) {
-    const key = options?.apiKey ?? process.env.GEMINI_API_KEY;
-    this.ai =
-      key && key.trim().length > 0
-        ? new GoogleGenAI({
-            apiKey: key.trim(),
-            httpOptions: {
-              timeout: CONFIG.gemini.timeoutMs,
-              headers: {
-                'User-Agent': 'aistudio-build',
+  constructor(options?: {
+    apiKey?: string;
+    isDemoMode?: () => boolean;
+    aiClient?: GoogleGenAI | null;
+    quotaCooldownMs?: number;
+  }) {
+    if (options?.aiClient !== undefined) {
+      this.ai = options.aiClient;
+    } else {
+      const key = options?.apiKey ?? process.env.GEMINI_API_KEY;
+      this.ai =
+        key && key.trim().length > 0
+          ? new GoogleGenAI({
+              apiKey: key.trim(),
+              httpOptions: {
+                timeout: CONFIG.gemini.timeoutMs,
+                headers: {
+                  'User-Agent': 'aistudio-build',
+                },
               },
-            },
-          })
-        : null;
+            })
+          : null;
+    }
     this.isDemoModeFn =
       options?.isDemoMode ?? (() => process.env.DEMO_MODE?.toLowerCase() === 'true');
+    this.quotaCooldownMs = options?.quotaCooldownMs ?? DEFAULT_QUOTA_COOLDOWN_MS;
+  }
+
+  private isQuotaCooldownActive(): boolean {
+    if (this.quotaCooldownUntil <= 0) return false;
+    if (Date.now() < this.quotaCooldownUntil) {
+      return true;
+    }
+    this.quotaCooldownUntil = 0;
+    this.quotaMessage = null;
+    this.quotaNoticeLogged = false;
+    return false;
+  }
+
+  getQuotaStatus(): GeminiQuotaStatus {
+    const active = this.isQuotaCooldownActive();
+    return {
+      quotaExceeded: active,
+      cooldownUntil: active ? new Date(this.quotaCooldownUntil).toISOString() : null,
+      message: active ? this.quotaMessage : null,
+    };
   }
 
   private shouldUseFallback(): boolean {
-    return this.isDemoModeFn() || this.ai === null;
+    return this.isDemoModeFn() || this.ai === null || this.isQuotaCooldownActive();
+  }
+
+  private handleApiError(methodName: string, err: unknown): void {
+    if (isQuotaExceededError(err)) {
+      this.quotaCooldownUntil = Date.now() + this.quotaCooldownMs;
+      this.quotaMessage =
+        'Gemini API daily free-tier quota reached. Using deterministic fallback temporarily; select a billing-enabled API key in Settings > Secrets to restore live AI calls.';
+      if (!this.quotaNoticeLogged) {
+        this.quotaNoticeLogged = true;
+        console.info(`[GeminiClient.${methodName}] ${this.quotaMessage}`);
+      }
+      return;
+    }
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const shortMsg = rawMsg.length > 240 ? `${rawMsg.slice(0, 240)}...` : rawMsg;
+    console.warn(`[GeminiClient.${methodName}] Fallback triggered:`, shortMsg);
   }
 
   async extractItemAttributes(input: {
@@ -469,7 +555,7 @@ export class GeminiClient implements GeminiClientInterface {
         usedFallback: false,
       };
     } catch (err) {
-      console.warn('[GeminiClient.extractItemAttributes] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('extractItemAttributes', err);
       return deterministicExtractAttributes(input);
     }
   }
@@ -503,8 +589,8 @@ export class GeminiClient implements GeminiClientInterface {
       }
       throw new Error('Empty embedding values');
     } catch (err) {
-      // Retry text-only embed if multimodal embedContent rejected image part
-      if (imgPart) {
+      // Retry text-only embed only if image part failed for a non-quota, retryable reason
+      if (imgPart && isRetryableError(err)) {
         try {
           const textOnlyRes = await this.ai!.models.embedContent({
             model: CONFIG.gemini.embeddingModel,
@@ -514,11 +600,12 @@ export class GeminiClient implements GeminiClientInterface {
           if (values && values.length > 0) {
             return { embedding: values, usedFallback: false };
           }
-        } catch {
-          // fall through to deterministic fallback
+        } catch (innerErr) {
+          this.handleApiError('embedText', innerErr);
+          return { embedding: deterministicEmbed(text), usedFallback: true };
         }
       }
-      console.warn('[GeminiClient.embedText] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('embedText', err);
       return { embedding: deterministicEmbed(text), usedFallback: true };
     }
   }
@@ -627,7 +714,7 @@ export class GeminiClient implements GeminiClientInterface {
         usedFallback: false,
       };
     } catch (err) {
-      console.warn('[GeminiClient.compareItemsMultimodal] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('compareItemsMultimodal', err);
       return {
         visualSimilarity: 0,
         detailMatchScore: 0,
@@ -684,7 +771,7 @@ export class GeminiClient implements GeminiClientInterface {
       }
       throw new Error('Empty reason');
     } catch (err) {
-      console.warn('[GeminiClient.explainMatch] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('explainMatch', err);
       return {
         reason: `Candidate match scored ${input.score}/100 on category, attributes, time, and location proximity.`,
         usedFallback: true,
@@ -778,7 +865,7 @@ export class GeminiClient implements GeminiClientInterface {
         usedFallback: false,
       };
     } catch (err) {
-      console.warn('[GeminiClient.generateVerificationQuestions] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('generateVerificationQuestions', err);
       return deterministicGenerateQuestions(input.itemTitle, input.hiddenAttributes);
     }
   }
@@ -909,7 +996,7 @@ export class GeminiClient implements GeminiClientInterface {
         usedFallback: false,
       };
     } catch (err) {
-      console.warn('[GeminiClient.gradeVerificationAnswers] Fallback triggered:', err instanceof Error ? err.message : err);
+      this.handleApiError('gradeVerificationAnswers', err);
       return {
         result: deterministicGradeAnswers(input.expectedAnswers, input.claimantAnswers, {
           lostContext: input.lostContext,

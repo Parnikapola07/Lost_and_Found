@@ -62,7 +62,18 @@ export function createApiApp(deps: AppDependencies = {}) {
   app.use(express.json({ limit: '512kb' }));
 
   // Public health endpoint (never rate-limited aggressively)
-  app.use('/', createHealthRouter(() => demoModeFlag));
+  app.use(
+    '/',
+    createHealthRouter(
+      () => demoModeFlag,
+      () =>
+        gemini.getQuotaStatus?.() ?? {
+          quotaExceeded: false,
+          cooldownUntil: null,
+          message: null,
+        },
+    ),
+  );
 
   // Rate-limit API routes
   app.use('/api', generalLimiter);

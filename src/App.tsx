@@ -74,6 +74,7 @@ export default function App() {
 
   const [screen, setScreen] = useState<ActiveScreen>('dashboard');
   const [serverDemoMode, setServerDemoMode] = useState(false);
+  const [geminiQuotaMessage, setGeminiQuotaMessage] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
@@ -165,6 +166,7 @@ export default function App() {
       setNotifications(notifsRes.notifications);
       setUnreadCount(notifsRes.unreadCount);
       setServerDemoMode(modeRes.demoMode);
+      setGeminiQuotaMessage(modeRes.geminiQuotaExceeded ? (modeRes.geminiQuotaMessage ?? 'Gemini API free-tier daily quota reached. Using deterministic fallback; select a billing-enabled API key in Settings > Secrets to restore live AI.') : null);
 
       if (activeSession.user.role === 'admin') {
         const adminRes = await apiClient.getAdminOverview(activeSession.token);
@@ -218,6 +220,8 @@ export default function App() {
     try {
       const demo = await apiClient.createDemoSession(role);
       setSession(demo);
+      setActiveVerification(null);
+      setActiveHandover(null);
       setServerDemoMode(Boolean(demo.serverDemoMode));
       setScreen(role === 'admin' ? 'admin' : 'dashboard');
     } catch (err) {
@@ -247,6 +251,7 @@ export default function App() {
     try {
       const res = await apiClient.setDemoMode(session.token, !serverDemoMode);
       setServerDemoMode(res.demoMode);
+      setGeminiQuotaMessage(res.geminiQuotaExceeded ? (res.geminiQuotaMessage ?? null) : null);
       setBannerMessage(
         res.demoMode
           ? 'Demo / Fallback mode enabled (uses deterministic cached AI responses).'
@@ -317,8 +322,14 @@ export default function App() {
 
   async function handleMarkNotificationRead(id: string) {
     if (!session) return;
-    await apiClient.markNotificationRead(session.token, id);
-    await refreshWorkspace(session);
+    try {
+      await apiClient.markNotificationRead(session.token, id);
+      await refreshWorkspace(session);
+    } catch (err) {
+      setBannerMessage(
+        err instanceof Error ? err.message : 'Could not update notification status.',
+      );
+    }
   }
 
   async function handleAdminResolve(
@@ -326,9 +337,15 @@ export default function App() {
     decision: 'approve' | 'reject' | 'close',
   ) {
     if (!session) return;
-    await apiClient.adminResolve(session.token, matchId, decision);
-    await refreshWorkspace(session);
-    setBannerMessage(`Security Desk decision "${decision}" applied to ${matchId}.`);
+    try {
+      await apiClient.adminResolve(session.token, matchId, decision);
+      await refreshWorkspace(session);
+      setBannerMessage(`Security Desk decision "${decision}" applied to ${matchId}.`);
+    } catch (err) {
+      setBannerMessage(
+        err instanceof Error ? err.message : 'Failed to apply Security Desk decision.',
+      );
+    }
   }
 
   return (
@@ -361,7 +378,7 @@ export default function App() {
 
       {/* Three-Zone Top Bar Contract */}
       <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Brand Title */}
           <a
             href="#main-content"
@@ -369,7 +386,7 @@ export default function App() {
               e.preventDefault();
               setScreen('dashboard');
             }}
-            className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            className="text-base sm:text-lg font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
           >
             Lost &amp; Found Detective
           </a>
@@ -561,6 +578,22 @@ export default function App() {
           />
         ) : (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {geminiQuotaMessage && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs sm:text-sm text-amber-900 dark:text-amber-100"
+              >
+                <span>{geminiQuotaMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setGeminiQuotaMessage(null)}
+                  className="text-xs underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {bannerMessage && (
               <div
                 role="status"
@@ -586,7 +619,7 @@ export default function App() {
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-8">
+              <div className="lg:col-span-8 min-w-0">
                 <Suspense
                   fallback={
                     <div className="p-6 text-sm text-slate-500">Loading view...</div>
@@ -730,7 +763,7 @@ export default function App() {
                 </Suspense>
               </div>
 
-              <div className="lg:col-span-4">
+              <div className="lg:col-span-4 min-w-0">
                 <AgentActivityLog logs={logs} />
               </div>
             </div>

@@ -49,9 +49,9 @@ export function HandoverView({
         <span>Back to Matches</span>
       </button>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0 flex-1">
             <h1
               id="handover-heading"
               className="text-2xl font-bold text-slate-900 dark:text-slate-100"
@@ -67,13 +67,13 @@ export function HandoverView({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-b border-slate-100 dark:border-slate-800 py-4 text-sm">
           {/* Shared Pickup Point & One-Time Code (visible to both lost reporter and finder) */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             <div className="space-y-1">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Assigned Pickup Point</span>
               </span>
-              <p className="font-semibold text-slate-900 dark:text-slate-100">
+              <p className="font-semibold text-slate-900 dark:text-slate-100 break-words">
                 {handover.pickupPoint}
               </p>
               <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -83,12 +83,12 @@ export function HandoverView({
 
             <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Shared One-Time Pickup Code</span>
               </span>
               <p
                 data-testid="shared-pickup-code"
-                className="text-2xl font-mono font-bold tracking-widest text-blue-700 dark:text-blue-400"
+                className="text-2xl font-mono font-bold tracking-widest text-blue-700 dark:text-blue-400 break-all"
               >
                 {handover.pickupCodeDisplay ?? 'Unavailable'}
               </p>
@@ -100,7 +100,7 @@ export function HandoverView({
           </div>
 
           {/* Finder Code Verification Column */}
-          <div className="flex flex-col justify-between p-4 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="min-w-0 flex flex-col justify-between p-4 rounded-lg bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="space-y-1">
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />

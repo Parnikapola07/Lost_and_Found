@@ -51,7 +51,7 @@ export function MatchesView({
       <div
         role="group"
         aria-label="Filter active vs archived matches"
-        className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+        className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
       >
         <button
           type="button"
@@ -105,18 +105,20 @@ export function MatchesView({
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                       <span className="font-mono font-semibold text-blue-700 dark:text-blue-400">
                         Match score: {match.score} out of 100 ({tier})
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono">{match.id}</span>
+                      <span className="font-mono break-all">{match.id}</span>
                     </div>
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 break-words">
                       {match.lostReport?.title ?? match.lostId} ↔{' '}
                       {match.foundItem?.title ?? match.foundId}
                     </h2>
-                    <p className="text-sm text-slate-700 dark:text-slate-300">{match.reason}</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-300 break-words">
+                      {match.reason}
+                    </p>
                   </div>
 
                   <div className="shrink-0 self-start">
@@ -126,20 +128,20 @@ export function MatchesView({
 
                 {/* Public attributes comparison */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs border-t border-b border-slate-100 dark:border-slate-800 py-3">
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-0.5">
                       Lost Report Public Summary
                     </span>
-                    <span className="text-slate-600 dark:text-slate-400">
+                    <span className="text-slate-600 dark:text-slate-400 break-words block">
                       {match.lostReport?.attributes.public_attributes ?? 'N/A'} ·{' '}
                       {match.lostReport?.location.label ?? ''}
                     </span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-0.5">
                       Found Item Public Summary (Hidden Clues Sealed)
                     </span>
-                    <span className="text-slate-600 dark:text-slate-400">
+                    <span className="text-slate-600 dark:text-slate-400 break-words block">
                       {match.foundItem?.publicAttributes.public_attributes ?? 'N/A'} ·{' '}
                       {match.foundItem?.location.label ?? ''}
                     </span>
@@ -173,7 +175,7 @@ export function MatchesView({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 pt-1">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                     Verification attempts used: {match.attempts} / 3
                   </span>
@@ -182,9 +184,9 @@ export function MatchesView({
                     <button
                       type="button"
                       onClick={() => onOpenHandover(match.id)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
                     >
-                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                      <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>
                         {match.status === 'handed_over'
                           ? 'View Closed Handover'
@@ -202,9 +204,9 @@ export function MatchesView({
                       type="button"
                       disabled={isRejected}
                       onClick={() => onStartVerification(match.id)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 transition-colors"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 transition-colors"
                     >
-                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                      <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>
                         {isRejected
                           ? 'Locked — Escalated to Security Desk'

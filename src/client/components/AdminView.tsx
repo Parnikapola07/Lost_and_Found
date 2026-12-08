@@ -63,20 +63,20 @@ export function AdminView({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-        <div className="p-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="p-4 bg-white dark:bg-slate-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Lost Reports</p>
           <p className="text-xl font-bold font-mono">{lostReports.length}</p>
         </div>
-        <div className="p-4">
+        <div className="p-4 bg-white dark:bg-slate-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Found Items</p>
           <p className="text-xl font-bold font-mono">{foundItems.length}</p>
         </div>
-        <div className="p-4">
+        <div className="p-4 bg-white dark:bg-slate-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Matches</p>
           <p className="text-xl font-bold font-mono">{matches.length}</p>
         </div>
-        <div className="p-4">
+        <div className="p-4 bg-white dark:bg-slate-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Scheduled Handovers</p>
           <p className="text-xl font-bold font-mono">{handovers.length}</p>
         </div>
@@ -88,7 +88,55 @@ export function AdminView({
             Matches &amp; Dispute Resolution Queue
           </h2>
         </div>
-        <div className="overflow-x-auto">
+
+        {/* Mobile card list (zero horizontal scrolling on narrow screens) */}
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {matches.length === 0 ? (
+            <p className="px-4 py-6 text-center text-xs text-slate-500">No matches in queue.</p>
+          ) : (
+            matches.map((m) => (
+              <div key={m.id} className="p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 break-all">
+                    {m.id}
+                  </span>
+                  <StatusBadge status={m.status} />
+                </div>
+                <div className="flex flex-wrap items-center gap-3 font-mono text-slate-600 dark:text-slate-400">
+                  <span>Score: {m.score}/100</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Attempts: {m.attempts}/3</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onResolve(m.id, 'approve')}
+                    className="px-3 py-2 min-h-[40px] font-medium rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 whitespace-nowrap"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onResolve(m.id, 'reject')}
+                    className="px-3 py-2 min-h-[40px] font-medium rounded-lg border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onResolve(m.id, 'close')}
+                    className="px-3 py-2 min-h-[40px] font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    Close Case
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
@@ -122,21 +170,21 @@ export function AdminView({
                         <button
                           type="button"
                           onClick={() => void onResolve(m.id, 'approve')}
-                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 whitespace-nowrap"
                         >
                           Approve
                         </button>
                         <button
                           type="button"
                           onClick={() => void onResolve(m.id, 'reject')}
-                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap"
                         >
                           Reject
                         </button>
                         <button
                           type="button"
                           onClick={() => void onResolve(m.id, 'close')}
-                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="px-2.5 py-1.5 min-h-[36px] font-medium rounded border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
                         >
                           Close Case
                         </button>

@@ -17,7 +17,7 @@ export default defineConfig({
         'src/middleware/**',
         'src/app.ts',
       ],
-      exclude: ['src/client/**', 'src/**/*.d.ts'],
+      exclude: ['src/client/**', 'src/**/*.d.ts', 'src/**/*.test.ts'],
     },
   },
 });

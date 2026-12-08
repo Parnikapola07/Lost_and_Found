@@ -42,7 +42,7 @@ export const CONFIG = {
   matching: {
     minMatchScore: 60,
     topNCandidates: 5,
-    topRerankCount: 3,
+    topRerankCount: 1,
     maxTimeWindowDays: 14,
     foundBeforeLostToleranceHours: 12,
     maxDistanceKm: 2.0,

@@ -108,7 +108,7 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
   return (
     <section
       aria-labelledby={`${idPrefix}-form-heading`}
-      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6"
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 space-y-6"
     >
       <div className="space-y-1">
         <h1
@@ -322,12 +322,12 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
             )}
           </div>
           {imageThumb && (
-            <div className="mt-2 inline-block border border-slate-200 dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-950">
+            <div className="mt-2 inline-block max-w-full border border-slate-200 dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-950">
               <img
                 src={imageThumb}
                 alt={`Preview of ${title || 'uploaded item'} (${imageName || 'compressed JPEG'})`}
                 referrerPolicy="no-referrer"
-                className="max-h-40 rounded object-contain"
+                className="max-h-40 max-w-full rounded object-contain"
               />
             </div>
           )}
@@ -340,11 +340,11 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
           errorText={fieldErrors.location}
         />
 
-        <div className="flex flex-wrap items-center gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
           >
             {submitting
               ? 'Analyzing & Matching...'
@@ -355,7 +355,7 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2.5 min-h-[44px] text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             Cancel
           </button>

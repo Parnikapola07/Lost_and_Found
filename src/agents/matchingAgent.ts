@@ -389,6 +389,7 @@ export class MatchingAgent {
     lost: LostReport,
     foundPool: FoundItem[],
     existingMatches: MatchRecord[] = [],
+    options?: { skipAiRerank?: boolean },
   ): Promise<{ matches: MatchRecord[]; candidatesEvaluated: number; usedFallback: boolean }> {
     const filterOpts = buildMatchFilterSets(existingMatches);
     const preFiltered = foundPool.filter((found) => passesPreFilters(lost, found, filterOpts));
@@ -414,14 +415,14 @@ export class MatchingAgent {
     scored.sort((a, b) => b.score - a.score);
     const topCandidates = scored.slice(0, CONFIG.matching.topNCandidates);
 
-    let usedFallback = false;
+    let usedFallback = Boolean(options?.skipAiRerank);
     const enriched = await Promise.all(
       topCandidates.map(async (item, idx) => {
         const res = await this.enrichCandidateReasonAndVision(
           lost,
           item.found,
           item,
-          idx < CONFIG.matching.topRerankCount,
+          !options?.skipAiRerank && idx < CONFIG.matching.topRerankCount,
         );
         if (res.usedFallback) usedFallback = true;
         return {
@@ -465,6 +466,7 @@ export class MatchingAgent {
     found: FoundItem,
     lostPool: LostReport[],
     existingMatches: MatchRecord[] = [],
+    options?: { skipAiRerank?: boolean },
   ): Promise<{ matches: MatchRecord[]; candidatesEvaluated: number; usedFallback: boolean }> {
     const filterOpts = buildMatchFilterSets(existingMatches);
     const preFiltered = lostPool.filter((lost) => passesPreFilters(lost, found, filterOpts));
@@ -489,14 +491,14 @@ export class MatchingAgent {
     scored.sort((a, b) => b.score - a.score);
     const topCandidates = scored.slice(0, CONFIG.matching.topNCandidates);
 
-    let usedFallback = false;
+    let usedFallback = Boolean(options?.skipAiRerank);
     const enriched = await Promise.all(
       topCandidates.map(async (item, idx) => {
         const res = await this.enrichCandidateReasonAndVision(
           item.lost,
           found,
           item,
-          idx < CONFIG.matching.topRerankCount,
+          !options?.skipAiRerank && idx < CONFIG.matching.topRerankCount,
         );
         if (res.usedFallback) usedFallback = true;
         return {

@@ -487,7 +487,9 @@ export async function loadDemoSeedData(
 
     const matchStart = Date.now();
     const openLost = await orchestrator.repo.listLostReports();
-    const outcome = await orchestrator.matching.findMatchesForFound(item, openLost);
+    const outcome = await orchestrator.matching.findMatchesForFound(item, openLost, [], {
+      skipAiRerank: true,
+    });
     for (const m of outcome.matches) {
       await orchestrator.repo.saveMatch(m);
       await orchestrator.repo.updateLostReportStatus(m.lostId, 'matched');

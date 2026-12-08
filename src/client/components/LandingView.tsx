@@ -16,7 +16,7 @@ export function LandingView({
       aria-labelledby="landing-heading"
       className="max-w-5xl mx-auto py-10 px-4 sm:px-6 space-y-12"
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 sm:p-10 space-y-6">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-10 space-y-6">
         <div className="space-y-3 max-w-2xl">
           <p className="text-xs font-semibold tracking-wide text-blue-700 dark:text-blue-400">
             NIAT Campus Recovery Platform
@@ -41,12 +41,12 @@ export function LandingView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
           <button
             type="button"
             disabled={authLoading}
             onClick={onGoogleSignIn}
-            className="px-5 py-3 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60 transition-colors"
+            className="w-full sm:w-auto px-5 py-3 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60 transition-colors"
           >
             {authLoading ? 'Signing in...' : 'Sign in with Google'}
           </button>
@@ -54,7 +54,7 @@ export function LandingView({
             type="button"
             disabled={authLoading}
             onClick={onEnterDemoMode}
-            className="px-5 py-3 min-h-[44px] text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="w-full sm:w-auto px-5 py-3 min-h-[44px] text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             Enter Demo Mode (No Sign-In)
           </button>

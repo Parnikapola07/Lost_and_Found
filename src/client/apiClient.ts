@@ -56,15 +56,25 @@ export const apiClient = {
   },
 
   getHealth() {
-    return requestJson<{ status: string; demoMode: boolean }>('/health');
+    return requestJson<{ status: string; demoMode: boolean; geminiQuotaExceeded?: boolean }>(
+      '/health',
+    );
   },
 
   getDemoMode(token: string) {
-    return requestJson<{ demoMode: boolean }>('/api/demo/mode', { token });
+    return requestJson<{
+      demoMode: boolean;
+      geminiQuotaExceeded?: boolean;
+      geminiQuotaMessage?: string | null;
+    }>('/api/demo/mode', { token });
   },
 
   setDemoMode(token: string, demoMode: boolean) {
-    return requestJson<{ demoMode: boolean }>('/api/demo/mode', {
+    return requestJson<{
+      demoMode: boolean;
+      geminiQuotaExceeded?: boolean;
+      geminiQuotaMessage?: string | null;
+    }>('/api/demo/mode', {
       method: 'POST',
       token,
       body: JSON.stringify({ demoMode }),

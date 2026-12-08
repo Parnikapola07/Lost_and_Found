@@ -48,14 +48,14 @@ export function AgentActivityLog({ logs }: { logs: AgentLogEntry[] }) {
                   key={entry.id}
                   className="p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-1"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0 font-semibold text-slate-900 dark:text-slate-100">
                       <Icon className={`w-3.5 h-3.5 shrink-0 ${statusColor}`} aria-hidden="true" />
                       <span>{entry.agent} Agent</span>
                       <span aria-hidden="true" className="text-slate-400">
                         ·
                       </span>
-                      <span className="font-normal text-slate-600 dark:text-slate-400">
+                      <span className="font-normal text-slate-600 dark:text-slate-400 break-words">
                         {entry.action.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -63,10 +63,10 @@ export function AgentActivityLog({ logs }: { logs: AgentLogEntry[] }) {
                       {entry.durationMs}ms
                     </span>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed break-words">
                     {entry.summary}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     <span>{new Date(entry.timestamp).toLocaleTimeString()}</span>
                     <span aria-hidden="true">·</span>
                     <span>Status: {entry.status}</span>

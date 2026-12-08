@@ -119,7 +119,7 @@ export function DashboardView({
             {activeFound.length}
           </p>
         </div>
-        <div className="p-4 flex items-center justify-between gap-3">
+        <div className="p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Active Matches
@@ -146,7 +146,7 @@ export function DashboardView({
         <div
           role="group"
           aria-label="Filter active items by report type"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+          className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
         >
           {(['all', 'lost', 'found'] as const).map((tab) => {
             const label =
@@ -253,28 +253,28 @@ export function DashboardView({
                     className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                   />
                 )}
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">
                       {row.kind}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{row.category.replace('_', ' ')}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{row.locationLabel}</span>
+                    <span className="break-words">{row.locationLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono">{new Date(row.time).toLocaleString()}</span>
                   </div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 break-words">
                     {row.title}
                   </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 break-words">
                     {row.publicSummary}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
                 <StatusBadge status={row.status} />
               </div>
             </li>

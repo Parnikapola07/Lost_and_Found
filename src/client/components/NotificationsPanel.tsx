@@ -53,7 +53,7 @@ export function NotificationsPanel({
                   : 'border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/30 text-slate-900 dark:text-slate-100'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
                   {n.type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                 </span>
@@ -61,7 +61,7 @@ export function NotificationsPanel({
                   {new Date(n.createdAt).toLocaleTimeString()}
                 </span>
               </div>
-              <p className="leading-relaxed">{n.message}</p>
+              <p className="leading-relaxed break-words">{n.message}</p>
               {!n.read && (
                 <button
                   type="button"

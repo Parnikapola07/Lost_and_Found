@@ -18,14 +18,23 @@ export function createSeedRouter(
 ) {
   const router = Router();
 
+  const buildModePayload = () => {
+    const quota = orchestrator.gemini.getQuotaStatus?.();
+    return {
+      demoMode: demoState.isDemoMode(),
+      geminiQuotaExceeded: Boolean(quota?.quotaExceeded),
+      geminiQuotaMessage: quota?.message ?? null,
+    };
+  };
+
   router.get('/mode', (_req, res) => {
-    res.json({ demoMode: demoState.isDemoMode() });
+    res.json(buildModePayload());
   });
 
   router.post('/mode', validateBody(toggleSchema), (req, res) => {
     const body = req.body as z.infer<typeof toggleSchema>;
     demoState.setDemoMode(body.demoMode);
-    res.json({ demoMode: demoState.isDemoMode() });
+    res.json(buildModePayload());
   });
 
   router.post('/seed', async (req, res, next) => {
