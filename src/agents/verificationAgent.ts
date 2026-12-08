@@ -1,7 +1,8 @@
 /**
  * Verification Agent
  * Challenges a claimant with 3 open-ended ownership questions derived strictly
- * from the finder's hidden attributes, grades answers via Gemini (semantic match),
+ * from the finder's hidden attributes and photo, grades answers via Gemini
+ * (cross-checking both Lost and Found text + images with synonym/wording tolerance),
  * enforces a strict 3-attempt limit before escalation, and never returns
  * hiddenAttributes or expectedAnswers to the claimant.
  */
@@ -10,6 +11,7 @@ import crypto from 'node:crypto';
 import { CONFIG } from '../config/index.js';
 import type {
   FoundItem,
+  LostReport,
   MatchRecord,
   PublicVerificationSession,
   VerificationSession,
@@ -27,7 +29,7 @@ export class VerificationAgent {
   constructor(private readonly gemini: GeminiClientInterface) {}
 
   /**
-   * Generates a new verification session with 3 questions from hidden attributes.
+   * Generates a new verification session with 3 questions from hidden attributes & found image.
    */
   async createSession(
     match: MatchRecord,
@@ -37,6 +39,8 @@ export class VerificationAgent {
       itemTitle: foundItem.title,
       publicSummary: foundItem.publicAttributes.public_attributes,
       hiddenAttributes: foundItem.hiddenAttributes,
+      foundDescription: foundItem.description,
+      foundImageBase64DataUrl: foundItem.imageThumb,
     });
 
     const now = new Date().toISOString();
@@ -57,11 +61,16 @@ export class VerificationAgent {
   }
 
   /**
-   * Grades claimant answers, updates attempts, and locks the claim after maxAttempts.
+   * Grades claimant answers while cross-checking both Lost Report and Found Item details + images.
+   * Updates attempts and locks the claim after maxAttempts.
    */
   async evaluateAttempt(
     session: VerificationSession,
     claimantAnswers: string[],
+    context?: {
+      lostReport?: LostReport | null;
+      foundItem?: FoundItem | null;
+    },
   ): Promise<{
     updatedSession: VerificationSession;
     escalated: boolean;
@@ -75,10 +84,36 @@ export class VerificationAgent {
       };
     }
 
+    const lost = context?.lostReport;
+    const found = context?.foundItem;
+
     const graded = await this.gemini.gradeVerificationAnswers({
       questions: session.questions,
       expectedAnswers: session.expectedAnswers,
       claimantAnswers,
+      lostContext: lost
+        ? {
+            title: lost.title,
+            description: lost.description,
+            publicAttributes: lost.attributes.public_attributes,
+            distinctiveMarks: lost.attributes.distinctive_marks,
+            visibleText: lost.attributes.visible_text,
+            imageHash: lost.imageHash,
+            imageBase64DataUrl: lost.imageThumb,
+          }
+        : undefined,
+      foundContext: found
+        ? {
+            title: found.title,
+            description: found.description,
+            publicAttributes: found.publicAttributes.public_attributes,
+            hiddenAttributes: found.hiddenAttributes,
+            distinctiveMarks: found.publicAttributes.distinctive_marks,
+            visibleText: found.publicAttributes.visible_text,
+            imageHash: found.imageHash,
+            imageBase64DataUrl: found.imageThumb,
+          }
+        : undefined,
     });
 
     const nextAttempts = session.attemptsUsed + 1;

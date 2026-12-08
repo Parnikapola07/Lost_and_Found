@@ -281,4 +281,177 @@ describe('Lost & Found Detective Express API Integration', () => {
       .send(payload);
     expect(r3.status).toBe(429);
   });
+
+  it('releases found item for matching a second lost report after first claimant fails verification 3 times', async () => {
+    const { app } = createApiApp({
+      initialDemoMode: true,
+      tokenVerifier: createTestUsers(),
+      rateLimits: { generalMax: 100, strictMax: 50 },
+    });
+
+    const ts = new Date(Date.now() - 3_600_000).toISOString();
+
+    // 1. Claimant submits first lost report
+    const lost1 = await request(app)
+      .post('/api/reports')
+      .set('Authorization', 'Bearer token-claimant')
+      .send({
+        title: 'Black Leather Wallet',
+        description: 'Lost my black leather wallet at Student Canteen',
+        category: 'wallet',
+        lostAt: ts,
+        location: { lat: 17.4483, lng: 78.3905, label: 'Student Canteen' },
+      });
+    expect(lost1.status).toBe(201);
+
+    // 2. Finder logs matching found wallet
+    const foundRes = await request(app)
+      .post('/api/found')
+      .set('Authorization', 'Bearer token-finder')
+      .send({
+        title: 'Black Leather Wallet',
+        description:
+          'Found black leather wallet near Student Canteen with Green Hyderabad Metro card inside.',
+        category: 'wallet',
+        foundAt: ts,
+        location: { lat: 17.4484, lng: 78.3906, label: 'Student Canteen' },
+        currentHolding: 'security_desk',
+      });
+    expect(foundRes.status).toBe(201);
+    expect(foundRes.body.matches).toHaveLength(1);
+    const match1Id = foundRes.body.matches[0].id as string;
+
+    // 3. Claimant fails 3 verification attempts -> match rejected & found item released to open
+    for (let i = 0; i < 3; i += 1) {
+      const failRes = await request(app)
+        .post(`/api/verification/${match1Id}/submit`)
+        .set('Authorization', 'Bearer token-claimant')
+        .send({ answers: ['wrong one', 'wrong two', 'wrong three'] });
+      expect(failRes.status).toBe(200);
+      expect(failRes.body.session.result.passed).toBe(false);
+    }
+
+    // Found item should be released back to 'open' (not stuck in 'verifying')
+    const foundAfterReject = await request(app)
+      .get('/api/found')
+      .set('Authorization', 'Bearer token-finder');
+    expect(foundAfterReject.status).toBe(200);
+    expect(foundAfterReject.body.items[0].status).toBe('open');
+
+    // 4. Another lost report for the same item DOES match that found item
+    const lost2 = await request(app)
+      .post('/api/reports')
+      .set('Authorization', 'Bearer token-admin')
+      .send({
+        title: 'Black Leather Wallet',
+        description: 'Lost my black leather wallet near Student Canteen',
+        category: 'wallet',
+        lostAt: ts,
+        location: { lat: 17.4483, lng: 78.3905, label: 'Student Canteen' },
+      });
+    expect(lost2.status).toBe(201);
+    expect(lost2.body.matches).toHaveLength(1);
+    expect(lost2.body.matches[0].foundId).toBe(foundRes.body.item.id);
+    expect(lost2.body.matches[0].id).not.toBe(match1Id);
+  });
+
+  it('scores 100% match when identical photo is uploaded on Lost and Found, and passes synonym + cross-checked verification', async () => {
+    const { app } = createApiApp({
+      initialDemoMode: true,
+      tokenVerifier: createTestUsers(),
+      rateLimits: { generalMax: 100, strictMax: 50 },
+    });
+
+    const ts = new Date(Date.now() - 1_800_000).toISOString();
+    const sameImage =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    // 1. Claimant reports lost item with photo + navy/cat wording (and no explicit category override)
+    const lostRes = await request(app)
+      .post('/api/reports')
+      .set('Authorization', 'Bearer token-claimant')
+      .send({
+        title: 'Navy Insulated Flask',
+        description: 'Left my navy flask with kitty sticker and dented base at Library',
+        lostAt: ts,
+        location: { lat: 17.4492, lng: 78.3914, label: 'Central Library' },
+        imageThumb: sameImage,
+      });
+    expect(lostRes.status).toBe(201);
+    expect(lostRes.body.report.imageHash).toBeTruthy();
+
+    // 2. Finder logs found item with EXACT SAME photo but different wording ("blue bottle", "cat decal")
+    const foundRes = await request(app)
+      .post('/api/found')
+      .set('Authorization', 'Bearer token-finder')
+      .send({
+        title: 'Blue Water Bottle',
+        description: 'Found blue bottle with white cat decal, small dent on bottom, initials AS on cap',
+        foundAt: ts,
+        location: { lat: 17.4493, lng: 78.3915, label: 'Library Entrance' },
+        imageThumb: sameImage,
+        currentHolding: 'security_desk',
+      });
+    expect(foundRes.status).toBe(201);
+    expect(foundRes.body.matches).toHaveLength(1);
+    expect(foundRes.body.matches[0].score).toBe(100);
+
+    const matchId = foundRes.body.matches[0].id as string;
+
+    // 3. Verification answers use synonyms/paraphrases and reversed order -> passes via cross-check!
+    const verifyRes = await request(app)
+      .post(`/api/verification/${matchId}/submit`)
+      .set('Authorization', 'Bearer token-claimant')
+      .send({
+        answers: [
+          'kitty sticker on side',
+          'monogram A.S. on lid',
+          'dent at bottom base',
+        ],
+      });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.session.result.passed).toBe(true);
+    expect(verifyRes.body.handover).toBeTruthy();
+
+    const handoverId = verifyRes.body.handover.id as string;
+    const claimantCode = verifyRes.body.handover.pickupCodeDisplay as string;
+    expect(claimantCode).toHaveLength(6);
+
+    // 4. Both claimant and finder see the exact same one-time pickup code
+    const finderHandover = await request(app)
+      .get(`/api/handover/${matchId}`)
+      .set('Authorization', 'Bearer token-finder');
+    expect(finderHandover.status).toBe(200);
+    expect(finderHandover.body.handover.pickupCodeDisplay).toBe(claimantCode);
+
+    // 5. Claimant cannot self-close the handover; wrong code gives 400
+    const claimantSelfClose = await request(app)
+      .post(`/api/handover/confirm/${handoverId}`)
+      .set('Authorization', 'Bearer token-claimant')
+      .send({ pickupCode: claimantCode });
+    expect(claimantSelfClose.status).toBe(403);
+
+    const finderWrongCode = await request(app)
+      .post(`/api/handover/confirm/${handoverId}`)
+      .set('Authorization', 'Bearer token-finder')
+      .send({ pickupCode: 'ZZZZZZ' });
+    expect(finderWrongCode.status).toBe(400);
+
+    // 6. Finder enters claimant's matching code -> item returned & case closed
+    const finderConfirm = await request(app)
+      .post(`/api/handover/confirm/${handoverId}`)
+      .set('Authorization', 'Bearer token-finder')
+      .send({ pickupCode: claimantCode });
+    expect(finderConfirm.status).toBe(200);
+    expect(finderConfirm.body.closed).toBe(true);
+    expect(finderConfirm.body.handover.status).toBe('completed');
+    expect(finderConfirm.body.handover.finderConfirmed).toBe(true);
+
+    const adminCheck = await request(app)
+      .get('/api/admin/overview')
+      .set('Authorization', 'Bearer token-admin');
+    expect(adminCheck.status).toBe(200);
+    expect(adminCheck.body.lostReports[0].status).toBe('returned');
+    expect(adminCheck.body.foundItems[0].status).toBe('closed');
+  });
 });

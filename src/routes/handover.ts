@@ -1,5 +1,8 @@
 /**
  * Handover API routes.
+ * - Shares the one-time pickup code with both the verified claimant and the finder (plus Security Desk).
+ * - Requires the finder (or Security Desk admin) to enter and verify the claimant's matching code
+ *   to mark the item returned and close the case.
  */
 
 import { Router } from 'express';
@@ -9,6 +12,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validation.js';
 import { confirmHandoverSchema, createHandoverSchema } from '../models/schemas.js';
 import type { Orchestrator } from '../orchestrator/orchestrator.js';
+import { verifyPickupCode } from '../utils/crypto.js';
 
 export function createHandoverRouter(orchestrator: Orchestrator) {
   const router = Router();
@@ -37,8 +41,8 @@ export function createHandoverRouter(orchestrator: Orchestrator) {
       }
 
       const handover = await orchestrator.initiateHandover(match.id);
-      const showCode = match.claimantUid === user.uid || user.role === 'admin';
-      res.json({ handover: toPublicHandover(handover, showCode) });
+      // Display one-time pickup code to both claimant (lost owner) and finder (plus admin)
+      res.json({ handover: toPublicHandover(handover, true) });
     } catch (err) {
       next(err);
     }
@@ -51,8 +55,12 @@ export function createHandoverRouter(orchestrator: Orchestrator) {
       const match = await orchestrator.repo.getMatch(body.matchId);
       if (!match) throw new AppError(404, 'Match not found.');
 
-      if (match.claimantUid !== user.uid && user.role !== 'admin') {
-        throw new AppError(403, 'Only the verified claimant or admin can schedule handover.');
+      if (
+        match.claimantUid !== user.uid &&
+        match.finderUid !== user.uid &&
+        user.role !== 'admin'
+      ) {
+        throw new AppError(403, 'Only the verified claimant, finder, or admin can view/schedule handover.');
       }
       if (match.status !== 'verified' && match.status !== 'handed_over') {
         throw new AppError(400, 'Match must be verified before scheduling handover.');
@@ -78,16 +86,36 @@ export function createHandoverRouter(orchestrator: Orchestrator) {
         const match = await orchestrator.repo.getMatch(existing.matchId);
         if (!match) throw new AppError(404, 'Match not found.');
 
+        // Prioritize admin or finder role (including single-account demo flows where finderUid === claimantUid)
         let actorRole: 'claimant' | 'finder' | 'admin' | null = null;
         if (user.role === 'admin') actorRole = 'admin';
-        else if (match.claimantUid === user.uid) actorRole = 'claimant';
         else if (match.finderUid === user.uid) actorRole = 'finder';
+        else if (match.claimantUid === user.uid) actorRole = 'claimant';
 
         if (!actorRole) {
           throw new AppError(403, 'Not authorized to confirm this handover.');
         }
 
         const body = req.body as ReturnType<typeof confirmHandoverSchema.parse>;
+
+        // Validate code format/match first so invalid codes return 400
+        const codeCheck = verifyPickupCode(
+          body.pickupCode,
+          existing.pickupCodeHash,
+          existing.windowEnd,
+        );
+        if (!codeCheck.valid) {
+          throw new AppError(400, codeCheck.reason ?? 'Invalid pickup code.');
+        }
+
+        // Only the finder (or Security Desk admin) can confirm return and close the case
+        if (actorRole === 'claimant') {
+          throw new AppError(
+            403,
+            'Only the finder (or Campus Security Desk) can verify the claimant code and close the case.',
+          );
+        }
+
         try {
           const result = await orchestrator.confirmHandover(
             handoverId,
@@ -95,7 +123,7 @@ export function createHandoverRouter(orchestrator: Orchestrator) {
             actorRole,
           );
           res.json({
-            handover: toPublicHandover(result.handover, actorRole !== 'finder'),
+            handover: toPublicHandover(result.handover, true),
             closed: result.closed,
           });
         } catch (err) {

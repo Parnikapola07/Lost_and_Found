@@ -59,3 +59,15 @@ export function verifyPickupCode(
   const match = crypto.timingSafeEqual(a, b);
   return match ? { valid: true } : { valid: false, reason: 'Invalid pickup code.' };
 }
+
+/**
+ * Computes a deterministic SHA-256 hex fingerprint for a base64 image data URL.
+ */
+export function computeImageHash(dataUrl?: string): string | undefined {
+  if (!dataUrl) return undefined;
+  const match = /^data:image\/[a-z0-9+.-]+;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl.trim());
+  const payload = match ? match[1] : dataUrl.trim();
+  if (!payload) return undefined;
+  return crypto.createHash('sha256').update(Buffer.from(payload, 'base64')).digest('hex');
+}
+

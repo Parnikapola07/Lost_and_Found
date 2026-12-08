@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, FolderSearch, PlusCircle } from 'lucide-react';
+import { Archive, ArrowRight, FolderSearch, PlusCircle } from 'lucide-react';
 import type { PublicFoundItem, PublicLostReport } from '../../models/types.js';
 import { StatusBadge } from './StatusBadge.tsx';
 
@@ -7,10 +7,12 @@ interface DashboardViewProps {
   lostReports: PublicLostReport[];
   foundItems: PublicFoundItem[];
   matchCount: number;
+  completedCount: number;
   loading: boolean;
   onReportLost: () => void;
   onReportFound: () => void;
   onViewMatches: () => void;
+  onViewHistory: () => void;
   onLoadDemo: () => void;
 }
 
@@ -18,17 +20,26 @@ export function DashboardView({
   lostReports,
   foundItems,
   matchCount,
+  completedCount,
   loading,
   onReportLost,
   onReportFound,
   onViewMatches,
+  onViewHistory,
   onLoadDemo,
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<'all' | 'lost' | 'found'>('all');
 
+  const activeLost = lostReports.filter(
+    (r) => r.status !== 'returned' && r.status !== 'closed',
+  );
+  const activeFound = foundItems.filter(
+    (f) => f.status !== 'returned' && f.status !== 'closed',
+  );
+
   const combinedRows = [
     ...(filter !== 'found'
-      ? lostReports.map((r) => ({
+      ? activeLost.map((r) => ({
           kind: 'Lost Report' as const,
           id: r.id,
           title: r.title,
@@ -41,7 +52,7 @@ export function DashboardView({
         }))
       : []),
     ...(filter !== 'lost'
-      ? foundItems.map((f) => ({
+      ? activeFound.map((f) => ({
           kind: 'Found Item' as const,
           id: f.id,
           title: f.title,
@@ -63,10 +74,10 @@ export function DashboardView({
             id="dashboard-heading"
             className="text-2xl font-bold text-slate-900 dark:text-slate-100"
           >
-            My Reports &amp; Campus Feed
+            Active Reports &amp; Campus Feed
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Track submitted lost reports, campus found items, and autonomous match status.
+            Open, matched, and verifying items. Completed handovers move automatically to History.
           </p>
         </div>
 
@@ -93,17 +104,19 @@ export function DashboardView({
       {/* Summary metrics strip (single flat container with hairline dividers) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
         <div className="p-4 space-y-1">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Lost Reports</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Active Lost Reports
+          </p>
           <p className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
-            {lostReports.length}
+            {activeLost.length}
           </p>
         </div>
         <div className="p-4 space-y-1">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Campus Found Items
+            Active Found Items
           </p>
           <p className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
-            {foundItems.length}
+            {activeFound.length}
           </p>
         </div>
         <div className="p-4 flex items-center justify-between gap-3">
@@ -132,12 +145,12 @@ export function DashboardView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
-          aria-label="Filter items by report type"
+          aria-label="Filter active items by report type"
           className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
         >
           {(['all', 'lost', 'found'] as const).map((tab) => {
             const label =
-              tab === 'all' ? 'All Items' : tab === 'lost' ? 'Lost Reports' : 'Found Items';
+              tab === 'all' ? 'All Active' : tab === 'lost' ? 'Lost Reports' : 'Found Items';
             const active = filter === tab;
             return (
               <button
@@ -156,6 +169,17 @@ export function DashboardView({
             );
           })}
         </div>
+
+        {completedCount > 0 && (
+          <button
+            type="button"
+            onClick={onViewHistory}
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Completed History ({completedCount})</span>
+          </button>
+        )}
       </div>
 
       {/* Reports list */}
@@ -176,20 +200,34 @@ export function DashboardView({
           />
           <div className="space-y-1 max-w-md mx-auto">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              No reports submitted yet
+              {completedCount > 0
+                ? 'All active reports are resolved'
+                : 'No active reports yet'}
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Submit a lost or found item report, or load the campus demo dataset to watch all five agents collaborate immediately.
+              {completedCount > 0
+                ? `${completedCount} completed item(s) have moved to your History tab. Submit a new report anytime.`
+                : 'Submit a lost or found item report, or load the campus demo dataset to watch all five agents collaborate immediately.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={onLoadDemo}
-              className="px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors"
-            >
-              Load Demo Data
-            </button>
+            {completedCount > 0 ? (
+              <button
+                type="button"
+                onClick={onViewHistory}
+                className="px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors"
+              >
+                View Completed History ({completedCount})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onLoadDemo}
+                className="px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors"
+              >
+                Load Demo Data
+              </button>
+            )}
             <button
               type="button"
               onClick={onReportLost}

@@ -1,13 +1,14 @@
 /**
  * Intake Agent
- * Analyses submitted photos and text descriptions concurrently with Gemini vision
- * (structured JSON output) and Gemini embeddings, extracting public and hidden
- * attributes while redacting sensitive identifiers from public view.
+ * Analyses submitted photos and text descriptions with Gemini vision
+ * (structured JSON output) first, feeds visual + textual details + photo into
+ * Gemini multimodal embeddings, and computes a deterministic SHA-256 image hash.
  */
 
 import { CONFIG } from '../config/index.js';
 import type { IntakeExtraction, ItemCategory } from '../models/types.js';
 import type { GeminiClientInterface } from '../services/geminiClient.js';
+import { computeImageHash } from '../utils/crypto.js';
 
 export interface IntakeInput {
   title: string;
@@ -19,6 +20,7 @@ export interface IntakeInput {
 export interface IntakeOutput {
   extraction: IntakeExtraction;
   embedding: number[];
+  imageHash?: string;
   usedFallback: boolean;
 }
 
@@ -26,30 +28,36 @@ export class IntakeAgent {
   constructor(private readonly gemini: GeminiClientInterface) {}
 
   /**
-   * Runs attribute extraction and embedding generation concurrently.
+   * Runs vision/attribute extraction first, then builds an enriched multimodal
+   * embedding combining text, vision-extracted features, and optional image bytes.
    */
   async process(input: IntakeInput): Promise<IntakeOutput> {
+    const extraction = await this.gemini.extractItemAttributes({
+      title: input.title,
+      description: input.description,
+      categoryHint: input.categoryHint,
+      imageBase64DataUrl: input.imageThumb,
+    });
+
+    const finalCategory = input.categoryHint ?? extraction.category;
     const embeddingText = [
-      input.categoryHint ?? '',
+      finalCategory,
       input.title,
       input.description,
+      extraction.brand ?? '',
+      extraction.color ?? '',
+      extraction.visible_text ?? '',
+      extraction.condition ?? '',
+      extraction.distinctive_marks ?? '',
+      extraction.public_attributes,
     ]
-      .filter(Boolean)
+      .filter((s) => Boolean(s && s.trim()))
       .join(' | ');
 
-    const [extraction, embedResult] = await Promise.all([
-      this.gemini.extractItemAttributes({
-        title: input.title,
-        description: input.description,
-        categoryHint: input.categoryHint,
-        imageBase64DataUrl: input.imageThumb,
-      }),
-      this.gemini.embedText(embeddingText),
-    ]);
-
+    const embedResult = await this.gemini.embedText(embeddingText, input.imageThumb);
+    const imageHash = computeImageHash(input.imageThumb);
     const usedFallback = Boolean(extraction.usedFallback || embedResult.usedFallback);
 
-    // Ensure non-empty confidence bounds
     const normalizedConfidence = Math.min(
       1,
       Math.max(0, Number.isFinite(extraction.confidence) ? extraction.confidence : 0.7),
@@ -65,6 +73,7 @@ export class IntakeAgent {
             : [`Specific detail about ${input.title}`],
       },
       embedding: embedResult.embedding,
+      imageHash,
       usedFallback,
     };
   }

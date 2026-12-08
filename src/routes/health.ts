@@ -12,6 +12,7 @@ export function createHealthRouter(isDemoMode: () => boolean) {
       status: 'ok',
       service: 'lost-and-found-detective',
       demoMode: isDemoMode(),
+      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
       timestamp: new Date().toISOString(),
     });
   });

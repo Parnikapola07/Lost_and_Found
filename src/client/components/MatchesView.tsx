@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { ShieldCheck, Sparkles } from 'lucide-react';
-import type { EnrichedMatch } from '../../models/types.js';
+import type { EnrichedMatch, UserRole } from '../../models/types.js';
 import { StatusBadge } from './StatusBadge.tsx';
 
 function scoreTierLabel(score: number): string {
@@ -10,40 +11,89 @@ function scoreTierLabel(score: number): string {
 
 export function MatchesView({
   matches,
+  currentUid,
+  currentRole,
   onStartVerification,
   onOpenHandover,
 }: {
   matches: EnrichedMatch[];
+  currentUid?: string;
+  currentRole?: UserRole;
   onStartVerification: (matchId: string) => void;
   onOpenHandover: (matchId: string) => void;
 }) {
+  const [viewFilter, setViewFilter] = useState<'active' | 'archived'>('active');
+
+  const activeMatches = matches.filter(
+    (m) => m.status !== 'handed_over' && m.status !== 'rejected',
+  );
+  const archivedMatches = matches.filter(
+    (m) => m.status === 'handed_over' || m.status === 'rejected',
+  );
+  const displayed = viewFilter === 'active' ? activeMatches : archivedMatches;
+
   return (
     <section aria-labelledby="matches-heading" className="space-y-5">
-      <div className="space-y-1">
-        <h1
-          id="matches-heading"
-          className="text-2xl font-bold text-slate-900 dark:text-slate-100"
-        >
-          Ranked Candidate Matches
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Scored across Gemini semantic embeddings (35%), attribute overlap (30%), campus proximity (20%), and time window (15%). Hidden attributes remain sealed server-side.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1
+            id="matches-heading"
+            className="text-2xl font-bold text-slate-900 dark:text-slate-100"
+          >
+            Ranked Candidate Matches
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Scored across Gemini semantic embeddings (35%), attribute overlap (30%), campus proximity (20%), and time window (15%). Hidden attributes remain sealed server-side.
+          </p>
+        </div>
       </div>
 
-      {matches.length === 0 ? (
+      <div
+        role="group"
+        aria-label="Filter active vs archived matches"
+        className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+      >
+        <button
+          type="button"
+          aria-pressed={viewFilter === 'active'}
+          onClick={() => setViewFilter('active')}
+          className={`px-3 py-2 min-h-[40px] text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            viewFilter === 'active'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+          }`}
+        >
+          Active Matches ({activeMatches.length})
+        </button>
+        <button
+          type="button"
+          aria-pressed={viewFilter === 'archived'}
+          onClick={() => setViewFilter('archived')}
+          className={`px-3 py-2 min-h-[40px] text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            viewFilter === 'archived'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+          }`}
+        >
+          Past &amp; Locked ({archivedMatches.length})
+        </button>
+      </div>
+
+      {displayed.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-2">
           <Sparkles className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            No candidate matches yet
+            {viewFilter === 'active' ? 'No active candidate matches' : 'No past or locked matches'}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Load the demo dataset or submit a matching lost/found item to see ranked matches.
+            {viewFilter === 'active'
+              ? 'Load the demo dataset or submit a matching lost/found item to see ranked matches.'
+              : 'Completed handovers and 3-attempt locked matches will appear here.'}
           </p>
         </div>
       ) : (
         <ul className="space-y-4">
-          {matches.map((match) => {
+          {displayed.map((match) => {
             const tier = scoreTierLabel(match.score);
             const isVerified = match.status === 'verified' || match.status === 'handed_over';
             const isRejected = match.status === 'rejected';
@@ -135,8 +185,18 @@ export function MatchesView({
                       className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
                     >
                       <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                      <span>Open Handover &amp; Pickup Code</span>
+                      <span>
+                        {match.status === 'handed_over'
+                          ? 'View Closed Handover'
+                          : match.finderUid === currentUid || currentRole === 'admin'
+                            ? 'Check Pickup Code & Close Case'
+                            : 'View One-Time Pickup Code'}
+                      </span>
                     </button>
+                  ) : match.finderUid === currentUid && match.claimantUid !== currentUid ? (
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                      Awaiting claimant ownership verification before handover code check
+                    </span>
                   ) : (
                     <button
                       type="button"

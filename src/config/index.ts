@@ -105,9 +105,9 @@ export const CONFIG = {
   gemini: {
     textAndVisionModel: 'gemini-4-hydrogen',
     embeddingModel: 'gemini-embedding-2',
-    maxRetries: 2,
-    baseBackoffMs: 400,
-    timeoutMs: 12000,
+    maxRetries: 1,
+    baseBackoffMs: 350,
+    timeoutMs: 8000,
   },
 
   /** Compatible category pairs for cheap pre-filtering */

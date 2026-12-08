@@ -22,6 +22,8 @@ export interface SessionInfo {
     role: UserRole;
     isDemo: boolean;
   };
+  serverDemoMode?: boolean;
+  hasGeminiKey?: boolean;
 }
 
 async function requestJson<T>(

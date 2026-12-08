@@ -97,10 +97,10 @@ export class HandoverAgent {
     }
 
     const claimantConfirmed =
-      handover.claimantConfirmed || actorRole === 'claimant' || actorRole === 'admin';
+      handover.claimantConfirmed || actorRole === 'claimant' || actorRole === 'finder' || actorRole === 'admin';
     const finderConfirmed =
       handover.finderConfirmed || actorRole === 'finder' || actorRole === 'admin';
-    const completed = claimantConfirmed && finderConfirmed;
+    const completed = finderConfirmed;
 
     const updated: HandoverRecord = {
       ...handover,

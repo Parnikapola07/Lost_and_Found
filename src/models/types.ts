@@ -82,6 +82,7 @@ export interface LostReport {
   lostAt: string;
   location: GeoLocation;
   imageThumb?: string;
+  imageHash?: string;
   attributes: ExtractedPublicAttributes;
   embedding: number[];
   status: ItemStatus;
@@ -98,6 +99,7 @@ export interface FoundItem {
   foundAt: string;
   location: GeoLocation;
   imageThumb?: string;
+  imageHash?: string;
   publicAttributes: ExtractedPublicAttributes;
   /** Server-only! Stripped from all claimant/non-admin responses. */
   hiddenAttributes: string[];

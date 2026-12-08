@@ -38,6 +38,7 @@ export function createAuthRouter(repo: DataRepository, isDemoMode: () => boolean
       token,
       user: { uid, email, displayName, role, isDemo: true },
       serverDemoMode: isDemoMode(),
+      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
     });
   });
 

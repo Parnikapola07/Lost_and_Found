@@ -46,12 +46,16 @@ const HandoverView = lazy(() =>
 const AdminView = lazy(() =>
   import('./client/components/AdminView.tsx').then((m) => ({ default: m.AdminView })),
 );
+const HistoryView = lazy(() =>
+  import('./client/components/HistoryView.tsx').then((m) => ({ default: m.HistoryView })),
+);
 
 type ActiveScreen =
   | 'dashboard'
   | 'report-lost'
   | 'report-found'
   | 'matches'
+  | 'history'
   | 'verification'
   | 'handover'
   | 'admin';
@@ -213,9 +217,8 @@ export default function App() {
     setAuthError(null);
     try {
       const demo = await apiClient.createDemoSession(role);
-      await apiClient.setDemoMode(demo.token, true);
       setSession(demo);
-      setServerDemoMode(true);
+      setServerDemoMode(Boolean(demo.serverDemoMode));
       setScreen(role === 'admin' ? 'admin' : 'dashboard');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Failed to start Demo Mode.');
@@ -383,6 +386,7 @@ export default function App() {
                   ['report-lost', 'Report Lost'],
                   ['report-found', 'Report Found'],
                   ['matches', 'Matches'],
+                  ['history', 'History'],
                   ['admin', 'Security Desk'],
                 ] as const
               ).map(([key, label]) => {
@@ -521,6 +525,7 @@ export default function App() {
                 ['report-lost', 'Report Lost'],
                 ['report-found', 'Report Found'],
                 ['matches', 'Matches'],
+                ['history', 'History'],
                 ['admin', 'Security Desk'],
               ] as const
             ).map(([key, label]) => (
@@ -591,11 +596,22 @@ export default function App() {
                     <DashboardView
                       lostReports={lostReports}
                       foundItems={foundItems}
-                      matchCount={matches.length}
+                      matchCount={
+                        matches.filter(
+                          (m) => m.status !== 'handed_over' && m.status !== 'rejected',
+                        ).length
+                      }
+                      completedCount={
+                        lostReports.filter((r) => r.status === 'returned' || r.status === 'closed')
+                          .length +
+                        foundItems.filter((f) => f.status === 'returned' || f.status === 'closed')
+                          .length
+                      }
                       loading={loadingData}
                       onReportLost={() => setScreen('report-lost')}
                       onReportFound={() => setScreen('report-found')}
                       onViewMatches={() => setScreen('matches')}
+                      onViewHistory={() => setScreen('history')}
                       onLoadDemo={() => void handleLoadDemoData()}
                     />
                   )}
@@ -658,8 +674,19 @@ export default function App() {
                   {screen === 'matches' && (
                     <MatchesView
                       matches={matches}
+                      currentUid={session.user.uid}
+                      currentRole={session.user.role}
                       onStartVerification={(id) => void handleStartVerification(id)}
                       onOpenHandover={(id) => void handleOpenHandover(id)}
+                    />
+                  )}
+
+                  {screen === 'history' && (
+                    <HistoryView
+                      lostReports={lostReports}
+                      foundItems={foundItems}
+                      matches={matches}
+                      onBackToDashboard={() => setScreen('dashboard')}
                     />
                   )}
 
@@ -675,6 +702,11 @@ export default function App() {
                   {screen === 'handover' && activeHandover && (
                     <HandoverView
                       handover={activeHandover}
+                      canVerifyCode={
+                        session.user.role === 'admin' ||
+                        matches.find((m) => m.id === activeHandover.matchId)?.finderUid ===
+                          session.user.uid
+                      }
                       onConfirm={handleConfirmHandover}
                       onBack={() => setScreen('matches')}
                     />

@@ -99,11 +99,11 @@ export const adminResolveSchema = z.object({
 
 export const intakeExtractionSchema = z.object({
   category: z.enum(ITEM_CATEGORIES),
-  brand: z.string().max(80).nullable(),
-  color: z.string().max(60).nullable(),
-  visible_text: z.string().max(240).nullable(),
-  condition: z.string().max(120).nullable(),
-  distinctive_marks: z.string().max(240).nullable(),
+  brand: z.string().max(80).nullable().optional().transform((v) => v ?? null),
+  color: z.string().max(60).nullable().optional().transform((v) => v ?? null),
+  visible_text: z.string().max(240).nullable().optional().transform((v) => v ?? null),
+  condition: z.string().max(120).nullable().optional().transform((v) => v ?? null),
+  distinctive_marks: z.string().max(240).nullable().optional().transform((v) => v ?? null),
   public_attributes: z.string().min(2).max(400),
   hidden_attributes: z.array(z.string().min(2).max(200)).min(1).max(6),
   confidence: z.number().min(0).max(1),

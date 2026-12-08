@@ -15,7 +15,7 @@ interface ReportFormProps {
   onSubmit: (payload: {
     title: string;
     description: string;
-    category: ItemCategory;
+    category?: ItemCategory;
     timestampIso: string;
     location: GeoLocation;
     imageThumb?: string;
@@ -38,7 +38,7 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<ItemCategory>('wallet');
+  const [category, setCategory] = useState<ItemCategory | ''>('');
   const [dateTimeLocal, setDateTimeLocal] = useState(defaultLocalDatetimeValue);
   const [location, setLocation] = useState<GeoLocation>({
     lat: CONFIG.campusCenter.lat,
@@ -92,7 +92,7 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
-        category,
+        category: category || undefined,
         timestampIso: new Date(parsedTime).toISOString(),
         location: { ...location, label: location.label.trim() },
         imageThumb,
@@ -179,9 +179,10 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
             <select
               id={`${idPrefix}-category`}
               value={category}
-              onChange={(e) => setCategory(e.target.value as ItemCategory)}
+              onChange={(e) => setCategory(e.target.value as ItemCategory | '')}
               className="w-full min-h-[44px] px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
             >
+              <option value="">Auto-detect from photo &amp; text (Recommended)</option>
               {ITEM_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
@@ -289,7 +290,7 @@ export function ReportForm({ mode, onSubmit, onCancel }: ReportFormProps) {
             htmlFor={`${idPrefix}-photo`}
             className="block text-sm font-medium text-slate-800 dark:text-slate-200"
           >
-            Item photo (optional, resized to max 800px JPEG under 300 KB)
+            Item photo (optional, scanned by AI Vision &amp; resized under 300 KB)
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <label

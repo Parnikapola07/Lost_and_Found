@@ -125,6 +125,7 @@ export class Orchestrator {
       lostAt: input.lostAt,
       location: input.location,
       imageThumb: input.imageThumb,
+      imageHash: intakeResult.imageHash,
       attributes: {
         category: finalCategory,
         brand: intakeResult.extraction.brand,
@@ -144,8 +145,11 @@ export class Orchestrator {
 
     // Matching Agent
     const matchStart = Date.now();
-    const openFound = await this.repo.listFoundItems();
-    const matchOutcome = await this.matching.findMatchesForLost(report, openFound);
+    const [openFound, allMatches] = await Promise.all([
+      this.repo.listFoundItems(),
+      this.repo.listAllMatches(),
+    ]);
+    const matchOutcome = await this.matching.findMatchesForLost(report, openFound, allMatches);
 
     const savedMatches: MatchRecord[] = [];
     for (const m of matchOutcome.matches) {
@@ -256,6 +260,7 @@ export class Orchestrator {
       foundAt: input.foundAt,
       location: input.location,
       imageThumb: input.imageThumb,
+      imageHash: intakeResult.imageHash,
       publicAttributes: {
         category: finalCategory,
         brand: intakeResult.extraction.brand,
@@ -277,8 +282,11 @@ export class Orchestrator {
 
     // Matching Agent
     const matchStart = Date.now();
-    const openLost = await this.repo.listLostReports();
-    const matchOutcome = await this.matching.findMatchesForFound(item, openLost);
+    const [openLost, allMatches] = await Promise.all([
+      this.repo.listLostReports(),
+      this.repo.listAllMatches(),
+    ]);
+    const matchOutcome = await this.matching.findMatchesForFound(item, openLost, allMatches);
 
     const savedMatches: MatchRecord[] = [];
     for (const m of matchOutcome.matches) {
@@ -390,10 +398,16 @@ export class Orchestrator {
     const match = await this.repo.getMatch(matchId);
     if (!match) throw new Error('Match not found.');
 
+    const [lostReport, foundItem] = await Promise.all([
+      this.repo.getLostReport(match.lostId),
+      this.repo.getFoundItem(match.foundId),
+    ]);
+
     const start = Date.now();
     const { updatedSession, escalated, usedFallback } = await this.verification.evaluateAttempt(
       session,
       answers,
+      { lostReport, foundItem },
     );
     await this.repo.updateVerificationSession(session.id, updatedSession);
     await this.repo.updateMatch(match.id, { attempts: updatedSession.attemptsUsed });
@@ -417,12 +431,97 @@ export class Orchestrator {
 
     if (escalated) {
       await this.repo.updateMatch(match.id, { status: 'rejected' });
+
+      // Release lost report & found item back to open/matched unless another active claim holds them
+      const allMatchesAfterReject = await this.repo.listAllMatches();
+      const otherFoundActive = allMatchesAfterReject.some(
+        (m) =>
+          m.id !== match.id &&
+          m.foundId === match.foundId &&
+          (m.status === 'verifying' || m.status === 'verified' || m.status === 'handed_over'),
+      );
+      const otherFoundSuggested = allMatchesAfterReject.some(
+        (m) => m.id !== match.id && m.foundId === match.foundId && m.status === 'suggested',
+      );
+      if (!otherFoundActive) {
+        await this.repo.updateFoundItemStatus(
+          match.foundId,
+          otherFoundSuggested ? 'matched' : 'open',
+        );
+      }
+
+      const otherLostActive = allMatchesAfterReject.some(
+        (m) =>
+          m.id !== match.id &&
+          m.lostId === match.lostId &&
+          (m.status === 'verifying' || m.status === 'verified' || m.status === 'handed_over'),
+      );
+      const otherLostSuggested = allMatchesAfterReject.some(
+        (m) => m.id !== match.id && m.lostId === match.lostId && m.status === 'suggested',
+      );
+      if (!otherLostActive) {
+        await this.repo.updateLostReportStatus(
+          match.lostId,
+          otherLostSuggested ? 'matched' : 'open',
+        );
+      }
+
+      // Immediately attempt rematching so waiting lost reports or alternate found items can match
+      const [releasedFound, releasedLost, openLostPool, openFoundPool] = await Promise.all([
+        this.repo.getFoundItem(match.foundId),
+        this.repo.getLostReport(match.lostId),
+        this.repo.listLostReports(),
+        this.repo.listFoundItems(),
+      ]);
+
+      const rematchRecords: MatchRecord[] = [];
+      if (releasedFound && ['open', 'matched'].includes(releasedFound.status)) {
+        const foundRematch = await this.matching.findMatchesForFound(
+          releasedFound,
+          openLostPool,
+          allMatchesAfterReject,
+        );
+        for (const m of foundRematch.matches) {
+          const saved = await this.repo.saveMatch(m);
+          rematchRecords.push(saved);
+          await this.repo.updateFoundItemStatus(saved.foundId, 'matched');
+          await this.repo.updateLostReportStatus(saved.lostId, 'matched');
+          await this.notification.notify({
+            toUid: saved.claimantUid,
+            type: 'match_found',
+            message: `Match (${saved.score}/100) found for your lost report after item release. Answer 3 ownership questions to verify.`,
+            relatedId: saved.id,
+          });
+        }
+      }
+
+      if (releasedLost && ['open', 'matched'].includes(releasedLost.status)) {
+        const latestMatches = await this.repo.listAllMatches();
+        const lostRematch = await this.matching.findMatchesForLost(
+          releasedLost,
+          openFoundPool,
+          latestMatches,
+        );
+        for (const m of lostRematch.matches) {
+          const saved = await this.repo.saveMatch(m);
+          rematchRecords.push(saved);
+          await this.repo.updateLostReportStatus(saved.lostId, 'matched');
+          await this.repo.updateFoundItemStatus(saved.foundId, 'matched');
+          await this.notification.notify({
+            toUid: saved.claimantUid,
+            type: 'match_found',
+            message: `Alternate candidate match (${saved.score}/100) found for "${releasedLost.title}".`,
+            relatedId: saved.id,
+          });
+        }
+      }
+
       await this.logStep({
         agent: 'Verification',
         action: 'escalate_locked_claim',
-        summary: `Claim locked after ${CONFIG.verification.maxAttempts} failed attempts and escalated to Security Desk.`,
+        summary: `Claim locked after ${CONFIG.verification.maxAttempts} failed attempts and escalated to Security Desk. Released items for re-matching (${rematchRecords.length} new match(es)).`,
         status: 'failure',
-        relatedIds: [match.id, session.id],
+        relatedIds: [match.id, session.id, ...rematchRecords.map((m) => m.id)],
         startedAt: start,
         fallbackMode: usedFallback,
       });
@@ -487,7 +586,7 @@ export class Orchestrator {
     await this.notification.notify({
       toUid: match.finderUid,
       type: 'handover_ready',
-      message: `Claimant verified for match ${match.id}. Please coordinate handover at ${handover.pickupPoint}.`,
+      message: `Claimant verified for match ${match.id}. Shared pickup code: ${handover.pickupCodeDisplay}. Check the claimant's code at ${handover.pickupPoint} to confirm return and close the case.`,
       relatedId: handover.id,
     });
 
@@ -495,7 +594,7 @@ export class Orchestrator {
   }
 
   /**
-   * Confirms handover using the one-time pickup code (or admin override) and closes both items.
+   * Confirms handover using the one-time pickup code (finder or admin verification) and closes both items.
    */
   async confirmHandover(
     handoverId: string,
@@ -527,6 +626,18 @@ export class Orchestrator {
       await this.repo.updateMatch(match.id, { status: 'handed_over' });
       await this.repo.updateLostReportStatus(match.lostId, 'returned');
       await this.repo.updateFoundItemStatus(match.foundId, 'closed');
+
+      // Close out any competing suggested/verifying matches on the same lost/found pair
+      const allMatches = await this.repo.listAllMatches();
+      for (const other of allMatches) {
+        if (
+          other.id !== match.id &&
+          (other.lostId === match.lostId || other.foundId === match.foundId) &&
+          (other.status === 'suggested' || other.status === 'verifying')
+        ) {
+          await this.repo.updateMatch(other.id, { status: 'rejected' });
+        }
+      }
 
       await this.notification.notify({
         toUid: match.claimantUid,
